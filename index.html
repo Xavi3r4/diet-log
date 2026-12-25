@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7eaea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171a29" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="飲食紀錄">
+<title>飲食紀錄</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>飲食紀錄</h1>
+  <nav aria-label="主選單">
+    <button data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>記錄</button>
+    <button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/></svg>歷程</button>
+    <button data-tab="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>AI 回饋</button>
+    <button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>設定</button>
+  </nav>
+  <button id="sync" class="sync" type="button"></button>
+</header>
+
+<main>
+  <section id="tab-log" class="tab cols">
+    <form id="meal" class="slip">
+      <div class="slip-head"><h2 id="meal-title">這餐吃了什麼</h2><button type="button" class="link" id="meal-cancel" hidden>取消編輯</button></div>
+      <fieldset class="kinds"><legend class="sr">餐別</legend><div id="kinds"></div></fieldset>
+      <label class="sr" for="meal-text">飲食內容</label>
+      <textarea id="meal-text" rows="4" placeholder="例如：雞腿便當，飯吃一半，三樣青菜，無糖綠茶"></textarea>
+      <div id="shots" class="shots"></div>
+      <div class="pair">
+        <button type="button" id="take"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>拍照</button>
+        <button type="button" id="pick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5"/></svg>選擇圖片</button>
+      </div>
+      <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+      <div class="pair">
+        <label>日期<input type="date" id="meal-date" required></label>
+        <label>時間<input type="time" id="meal-time" required></label>
+      </div>
+      <button class="primary" id="meal-save">儲存這餐</button>
+    </form>
+
+    <form id="body" class="slip">
+      <div class="slip-head"><h2 id="body-title">體重體脂</h2><button type="button" class="link" id="body-cancel" hidden>取消編輯</button></div>
+      <p class="hint" id="body-last"></p>
+      <div class="pair big">
+        <label>體脂率 %<input type="number" id="fat" inputmode="decimal" step="0.1" min="2" max="75"></label>
+        <label>體重 kg<input type="number" id="weight" inputmode="decimal" step="0.1" min="20" max="400"></label>
+      </div>
+      <div class="pair">
+        <label>骨骼肌重 kg<input type="number" id="smm" inputmode="decimal" step="0.1" min="5" max="100"></label>
+        <label>內臟脂肪級別<input type="number" id="visceral" inputmode="decimal" step="0.5" min="1" max="60"></label>
+        <label>基礎代謝 kcal<input type="number" id="bmr" inputmode="numeric" step="1" min="500" max="5000"></label>
+        <label>腰圍 cm<input type="number" id="waist" inputmode="decimal" step="0.1" min="30" max="250"></label>
+      </div>
+      <label>量測機型<input id="device" list="devices" autocomplete="off" placeholder="例如：ACCUNIQ BC380"></label>
+      <datalist id="devices"></datalist>
+      <div class="pair">
+        <label>日期<input type="date" id="body-date" required></label>
+        <label>時間<input type="time" id="body-time" required></label>
+      </div>
+      <button class="primary">儲存量測</button>
+    </form>
+  </section>
+
+  <section id="tab-history" class="tab" hidden>
+    <div class="row"><h2>身體變化</h2>
+      <label class="sr" for="chart-range">圖表範圍</label>
+      <select id="chart-range"><option value="90">近 90 天</option><option value="365" selected>近一年</option><option value="0">全部</option></select></div>
+    <div id="charts" class="cols"></div>
+    <h2>每日紀錄</h2>
+    <div id="days"></div>
+    <button id="more" type="button" hidden>顯示更早的紀錄</button>
+  </section>
+
+  <section id="tab-ai" class="tab cols" hidden>
+    <div class="stack">
+      <h2>請 AI 看看我的飲食</h2>
+      <label>分析範圍
+        <select id="ai-range"><option value="1">今天</option><option value="3">近 3 天</option><option value="7" selected>近 7 天</option><option value="14">近 14 天</option><option value="30">近 30 天</option></select></label>
+      <label>這次特別想問（選填）<textarea id="ai-ask" rows="2" placeholder="例如：最近體脂停滯，晚餐該怎麼調整？"></textarea></label>
+      <button class="primary" id="copy" type="button">一鍵複製 Prompt</button>
+      <div id="ai-photos" class="stack"></div>
+    </div>
+    <label>Prompt 內容（可直接修改再複製）<textarea id="prompt" rows="20" spellcheck="false"></textarea></label>
+  </section>
+
+  <section id="tab-settings" class="tab cols" hidden>
+    <form id="profile" class="stack">
+      <h2>個人資料</h2>
+      <p class="hint">會寫進 Prompt，讓 AI 的建議更貼近你。全部選填。</p>
+      <div class="pair">
+        <label>生理性別<select name="sex"><option value="">未填</option><option>女</option><option>男</option></select></label>
+        <label>出生年（西元）<input type="number" name="birth" min="1900" max="2026" inputmode="numeric"></label>
+      </div>
+      <div class="pair">
+        <label>身高 cm<input type="number" name="height" min="80" max="250" step="0.1" inputmode="decimal"></label>
+        <label>目標體脂率 %<input type="number" name="targetFat" min="2" max="75" step="0.1" inputmode="decimal"></label>
+      </div>
+      <label>目標<select name="goal"><option value="">未填</option><option>減脂</option><option>增肌</option><option>減脂同時維持肌肉</option><option>維持現狀</option><option>吃得更健康</option></select></label>
+      <label>活動量<select name="activity"><option value="">未填</option><option>久坐，幾乎不運動</option><option>每週運動 1–2 次</option><option>每週運動 3–5 次</option><option>幾乎每天運動</option></select></label>
+      <label>過敏、疾病、用藥或飲食限制<textarea name="limits" rows="2" placeholder="例如：乳糖不耐、不吃牛"></textarea></label>
+      <button class="primary">儲存個人資料</button>
+    </form>
+
+    <div class="stack">
+      <h2>跨裝置同步</h2>
+      <form id="connect" class="stack">
+        <p class="hint">紀錄和照片會存進你自己的 GitHub 私人儲存庫。第一次設定約需幾分鐘。</p>
+        <ol>
+          <li><a href="https://github.com/new?name=diet-data&amp;visibility=private" target="_blank" rel="noopener">建立私人儲存庫</a>，名稱用 <code>diet-data</code>，選 Private。</li>
+          <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">建立 Fine-grained token</a>：Repository access 選 Only select repositories → <code>diet-data</code>；Permissions 的 Contents 設為 Read and write。</li>
+          <li>把 token 貼在下面。</li>
+        </ol>
+        <label>GitHub token，或另一台裝置的連線碼<input type="password" id="token" autocomplete="off" required></label>
+        <label>資料儲存庫名稱<input id="repo" value="diet-data" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        <button class="primary">連線並同步</button>
+      </form>
+      <div id="connected" class="stack" hidden>
+        <p id="conn-info"></p>
+        <button type="button" id="copy-code">複製連線碼，給另一台裝置用</button>
+        <p class="hint">連線碼等同你的資料鑰匙，請只傳給自己，用完把訊息刪掉。</p>
+        <button type="button" id="disconnect">中斷這台裝置的連線</button>
+      </div>
+      <h2>這台裝置</h2>
+      <button type="button" id="import">匯入量測檔</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <button type="button" id="wipe" class="danger">清除這台裝置上的資料</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="camera" aria-label="拍照"><video id="video" autoplay playsinline muted></video>
+  <div class="pair"><button type="button" id="cam-close">取消</button><button type="button" class="primary" id="shutter">拍下</button></div></dialog>
+<dialog id="viewer" aria-label="檢視照片"><img id="viewer-img" alt="飲食照片"><button type="button" id="viewer-close">關閉</button></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
