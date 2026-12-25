@@ -265,7 +265,7 @@ function draw(card, pts, unit, name) {
     const p = pts.reduce((a, b) => Math.abs(x(b.t) - px) < Math.abs(x(a.t) - px) ? b : a);
     put(p); cross.setAttribute('visibility', 'visible');
     tip.hidden = false; tip.textContent = `${md(p.r.date)} ${p.r.time}　${p.v} ${unit}${p.r.device ? '，' + p.r.device : ''}`;
-    tip.style.top = s.offsetTop - 22 + 'px';
+    tip.style.top = s.getBoundingClientRect().top - card.getBoundingClientRect().top - 24 + 'px';
     tip.style.left = Math.max(4, Math.min(card.clientWidth - tip.offsetWidth - 4, 16 + x(p.t) - tip.offsetWidth / 2)) + 'px';
   };
   s.onpointerleave = () => { put(pts.at(-1)); cross.setAttribute('visibility', 'hidden'); tip.hidden = true; };
