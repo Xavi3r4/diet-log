@@ -48,6 +48,10 @@ main{max-width:1040px;margin:auto;padding:4px 16px 24px}
 #kinds label:has(:checked){background:var(--blue);color:var(--on);font-weight:600}
 #kinds label:has(:focus-visible){outline:3px solid var(--blue);outline-offset:-3px}
 #body-last{white-space:pre-line}
+#daily{gap:8px}
+#daily h2 label{font-size:inherit;color:inherit;display:inline}
+.daily-row{display:grid;grid-template-columns:1fr auto;gap:12px}
+.daily-row input{font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums}
 .big input{font-size:1.6rem;font-weight:600;min-height:62px;font-variant-numeric:tabular-nums}
 .shots{display:flex;flex-wrap:wrap;gap:10px}.shots:empty{display:none}
 .shot{position:relative}
@@ -80,6 +84,7 @@ dialog video,dialog img{display:block;width:100%;max-height:72vh;object-fit:cont
 body{padding-bottom:24px}
 .cols{grid-template-columns:1fr 1fr}
 #tab-log{grid-template-columns:1.25fr 1fr}
+#daily{grid-column:1/-1;grid-template-columns:auto minmax(200px,300px) 1fr;align-items:center;gap:20px}
 #charts{grid-template-columns:repeat(3,1fr)}
 nav{position:static;display:flex;border:0;padding:0;background:none}
 nav button{flex-direction:row;gap:6px;font-size:.95rem;padding:8px 14px}

@@ -45,9 +45,10 @@ function go(t) {
 }
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => go(b.dataset.tab); });
 function render() {
-  const last = bodies().at(-1);
+  renderDaily();
+  const last = bodies().filter(r => r.device !== SCALE).at(-1);
   $('body-last').textContent = last ? `上次 ${niceDay(last.date)}：${bodyText(last)}` : '填體脂或體重其中一項就能儲存。';
-  $('devices').replaceChildren(...[...new Set(['ACCUNIQ BC380', 'InBody270', ...bodies().map(r => r.device)])].filter(Boolean).map(d => el('option', { value: d })));
+  $('devices').replaceChildren(...[...new Set([SCALE, 'ACCUNIQ BC380', 'InBody270', ...bodies().map(r => r.device)])].filter(Boolean).map(d => el('option', { value: d })));
   if (tab === 'history') { renderCharts(); renderDays(); }
   if (tab === 'ai') renderAI();
   renderConn();
@@ -171,7 +172,30 @@ $('meal-cancel').onclick = () => { shots.filter(s => !mealEdit.photos.includes(s
 
 async function after(msg, edited) { toast(msg); await reload(); if (edited) go('history'); queueSync(); }
 
-/* ---------- 體重體脂 ---------- */
+/* ---------- 每日體重 ---------- */
+const SCALE = '家用體重計';
+const todayWeight = () => bodies().findLast(r => r.device === SCALE && r.date === ymd(new Date()));
+function renderDaily() {
+  const cur = todayWeight(), input = $('today-weight');
+  const home = bodies().filter(r => r.device === SCALE && r.weight);
+  if (document.activeElement !== input) input.value = cur?.weight ?? '';
+  $('daily-save').textContent = cur ? '更新' : '儲存';
+  const prev = home.filter(r => r.date < ymd(new Date())).at(-1);
+  const week = home.filter(r => r.date >= daysAgo(6)), d = cur && prev ? +(cur.weight - prev.weight).toFixed(2) : null;
+  $('daily-info').textContent = [
+    d !== null ? `比${prev.date === daysAgo(1) ? "昨天" : niceDay(prev.date)}${d > 0 ? '多 ' + d + ' kg' : d < 0 ? '少 ' + -d + ' kg' : '沒有變化'}` : prev && `上次 ${niceDay(prev.date)}：${prev.weight} kg`,
+    week.length > 1 && `近 7 天平均 ${(week.reduce((s, r) => s + r.weight, 0) / week.length).toFixed(1)} kg`,
+  ].filter(Boolean).join('，') || '建議每天固定時間量，例如起床上完廁所後。';
+}
+$('daily').onsubmit = async e => {
+  e.preventDefault();
+  const old = todayWeight(), now = new Date();
+  $('today-weight').blur();
+  await store.save({ ...old, id: old?.id ?? store.newId(), type: 'body', weight: +$('today-weight').value, device: SCALE, date: ymd(now), time: hm(now) });
+  await after(old ? '已更新今日體重' : '已儲存今日體重');
+};
+
+/* ---------- 體脂量測 ---------- */
 const NUMS = ['fat', 'weight', 'smm', 'visceral', 'bmr', 'waist'];
 function resetBody(r = null) {
   const now = new Date();
@@ -180,7 +204,7 @@ function resetBody(r = null) {
   $('device').value = r?.device ?? '';
   $('body-date').value = r?.date ?? ymd(now);
   $('body-time').value = r?.time ?? hm(now);
-  $('body-title').textContent = r ? '編輯量測' : '體重體脂';
+  $('body-title').textContent = r ? '編輯量測' : '體脂量測';
   $('body-cancel').hidden = !r;
 }
 const bodyText = r => [r.fat && `體脂 ${r.fat}%`, r.weight && `體重 ${r.weight} kg`, r.smm && `骨骼肌 ${r.smm} kg`, r.visceral && `內臟脂肪級別 ${r.visceral}`,
@@ -288,7 +312,8 @@ function buildPrompt() {
     p.goal && `目標：${p.goal}`, p.targetFat && `目標體脂率：${p.targetFat}%`, p.limits && `過敏、疾病、用藥或飲食限制：${p.limits}`].filter(Boolean);
   // 體脂量測間隔長：除了範圍內的，至少帶入最近 6 次供 AI 判斷趨勢
   const past = bodies().filter(r => r.date <= to);
-  const bs = past.filter((r, i) => r.date >= from || i >= past.length - 6);
+  const recent = past.filter(r => r.fat).slice(-6); // 只算有體脂的，避免被每日體重擠掉
+  const bs = past.filter(r => r.date >= from || recent.includes(r));
   const days = new Map();
   numbered.forEach(m => days.set(m.r.date, [...(days.get(m.r.date) ?? []), m]));
   const food = [...days].map(([d, ms]) => `### ${d}\n` + ms.map(({ r, nums }) =>
@@ -309,7 +334,7 @@ ${photos.length ? `\n照片共 ${photos.length} 張，編號對應上面的［�
 1. 整體評價：先用兩三句話說重點。
 2. 每日估算：以表格列出熱量與蛋白質、脂肪、碳水的大約範圍，並註明不確定的地方。
 3. 做得好的地方，以及最值得改善的三件事，請引用實際紀錄說明。
-4. 對照體重與體脂趨勢，說明飲食可能的影響。請優先比較同一機型的數值，不同機型的差異不要當成身體變化；也要留意量測時間離現在多久。體脂計誤差大，資料不足時請直說，不要過度解讀。
+4. 對照體重與體脂趨勢，說明飲食可能的影響。請優先比較同一機型的數值，不同機型的差異不要當成身體變化；也要留意量測時間離現在多久。每日體重會受水分影響，請看多日平均，不要解讀單日起伏。體脂計誤差大，資料不足時請直說，不要過度解讀。
 5. 接下來一週的具體做法：三個容易執行的調整，並舉外食或超商也做得到的例子。
 6. 如果缺少關鍵資訊，最後列出最多三個要我補充的問題。
 ${ask ? `\n## 我特別想問\n${ask}\n` : ''}
